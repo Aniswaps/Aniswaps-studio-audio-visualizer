@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aniswaps studio audio visualizer</title>
+</head>
+<style>
+    body {
+        background: #b958ce;
+        color: white;
+        font-family: Arial, sans-serif;
+        text-align: center;
+        padding: 30px;
+    }
+
+    h1 {
+        font-size: 42px;
+        background: linear-gradient(to right, #ff00cc, #3333ff);
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+
+    }
+
+    canvas {
+        width: 90%;
+        max-width: 1000px;
+        background: #270b48;
+        border-radius: 20px;
+        box-shadow: 0 0 30px #36164855;
+    }
+</style>
+<body>
+    <input type="file" id="file" accept="audio/*">
+    <audio id="audio" controls></audio>
+    <canvas id="canvas" width="800" height="300"></canvas>
+    
+    <script>
+        const file = document.getElementById("file");
+        const audio = document.getElementById("audio");
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+
+        file.onchange = () => {
+            if (!file.files.length) return;
+
+            audio.src = URL.createObjectURL(file.files[0]);
+            audio.load();
+        };
+
+        let audioContext;
+        let analyser;
+        let data;
+
+        audio.onplay = async () => {
+            if (!audioContext) {
+
+                audioContext = new AudioContext();
+
+                const source = audioContext.createMediaElementSource(audio);
+
+                analyser = audioContext.createAnalyser();
+
+                analyser.fftSize = 1024;
+                
+                analyser.smoothingTimeConstant = 0.5;
+
+                data = new Uint8Array(analyser.frequencyBinCount);
+
+                source.connect(analyser);
+                analyser.connect(audioContext.destination);
+
+            }
+            
+            await audioContext.resume();
+            
+            draw();
+
+        };
+
+        function draw() {
+            analyser.getByteFrequencyData(data);
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const barwidth = canvas.width / data.length;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "magenta";
+
+
+            for (let i = 0; i < data.length; i++){
+                const height = (data[i] / 255) * canvas.height;
+
+                ctx.fillStyle = `hsl(${i / data.length * 360}, 80%, 60%)`;
+
+                ctx.beginPath();
+
+                ctx.roundRect(
+                    i * barwidth,
+                    canvas.height - height,
+                    barwidth - 2,
+                    height,
+                    5
+                );
+
+                ctx.fill();
+
+            }
+            if (!audio.paused && ! audio.ended) {
+                requestAnimationFrame(draw);
+            }
+        }
+
+    </script>
+</body>
+</html>
